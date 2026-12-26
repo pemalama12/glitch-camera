@@ -35,6 +35,14 @@
         <div class="control-heading"><span class="eyebrow">02 / MAKE IT YOURS</span><span class="tiny-spark" aria-hidden="true">✳</span></div>
         <div class="effect-details"><span class="effect-number" id="effect-number">FILTER NO. 01</span><h2 id="effect-name">Pixel<span>.</span></h2><p id="effect-description">Big pixels. Small details. A little love for the 8-bit era.</p></div>
         <div class="intensity-group"><div class="label-row"><label for="intensity">Intensity</label><output for="intensity" id="intensity-output">65%</output></div><input id="intensity" type="range" min="0" max="100" value="65"><div class="range-labels"><span>SUBTLE</span><span>ALL THE WAY</span></div></div>
+        <div class="setting format">
+          <label for="format">Capture format</label>
+          <select id="format">
+            <option value="landscape">Landscape (8:5)</option>
+            <option value="square">Square (1:1)</option>
+            <option value="portrait">Portrait (4:5)</option>
+          </select>
+        </div>
         <div class="setting"><label for="mirror">Mirror image</label><input class="toggle" id="mirror" type="checkbox"><label for="mirror" class="switch" aria-hidden="true"></label></div>
         <div class="setting"><label for="motion">Animate effects</label><input class="toggle" id="motion" type="checkbox" checked><label for="motion" class="switch" aria-hidden="true"></label></div>
         <div class="capture-group"><button class="capture" id="capture"><span class="capture-icon" aria-hidden="true"></span> Capture photo <kbd>SPACE</kbd></button><p>One moment. Yours to keep. <span>PNG ↓</span></p></div>

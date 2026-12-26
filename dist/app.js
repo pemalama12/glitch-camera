@@ -1,3 +1,4 @@
+import { cover, formats } from './formats.js';
 import { effects, applyEffect } from './effects/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -5,14 +6,12 @@ const preview = $('preview');
 const context = preview.getContext('2d');
 const source = document.createElement('canvas');
 const processed = document.createElement('canvas');
-source.width = processed.width = preview.width;
-source.height = processed.height = preview.height;
 const sourceContext = source.getContext('2d', { willReadFrequently: true });
 const processedContext = processed.getContext('2d');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = {
   effect: 'pixel', intensity: 0.65, mirror: false, motion: !reducedMotion,
-  paused: false, source: 'demo', image: null, stream: null, time: 0,
+  paused: false, frozen: null, source: 'demo', image: null, stream: null, time: 0,
   captures: [], operation: 0, lastFrame: 0, messageTimer: null, capturePending: false,
 };
 $('motion').checked = state.motion;
@@ -26,9 +25,10 @@ function message(text) {
 // A generated demo means visitors can explore the app without camera access,
 // external assets, network requests, or a permission prompt.
 function drawDemo(ctx, time = 0) {
-  const { width, height } = ctx.canvas;
   ctx.save();
-  ctx.scale(width / 960, height / 600);
+  const crop = cover(960, 600, ctx.canvas);
+  ctx.translate(crop.x, crop.y);
+  ctx.scale(crop.scale, crop.scale);
   const sky = ctx.createLinearGradient(0, 0, 960, 600);
   sky.addColorStop(0, '#23156b'); sky.addColorStop(0.55, '#4b1bc2'); sky.addColorStop(1, '#df537a');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, 960, 600);
@@ -48,23 +48,42 @@ function drawDemo(ctx, time = 0) {
   ctx.strokeStyle = '#b174cb55';
   for (let x = -600; x <= 1500; x += 100) { ctx.beginPath(); ctx.moveTo(480, 450); ctx.lineTo(x, 600); ctx.stroke(); }
   for (let y = 490; y < 600; y += 25) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(960, y); ctx.stroke(); }
+  // Keep the lettering inside the visible part of the cropped landscape.
+  ctx.save();
+  const textScale = ctx.canvas.width / (960 * crop.scale);
+  ctx.translate(-crop.x / crop.scale, 240 * (1 - textScale));
+  ctx.scale(textScale, textScale);
   ctx.fillStyle = '#f8eedc'; ctx.font = 'bold 104px Arial, sans-serif'; ctx.textBaseline = 'top';
   ctx.fillText('STAY', 64, 140); ctx.fillText('STRANGE.', 58, 239);
   ctx.fillStyle = '#c4f36b'; ctx.font = '14px monospace'; ctx.fillText('A DIFFERENT KIND OF ORDINARY', 67, 368);
+  ctx.restore();
   ctx.strokeStyle = '#c4f36b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(897, 510, 17, 0, Math.PI * 2); ctx.stroke();
   ctx.font = '21px monospace'; ctx.fillText('↗', 887, 499);
   ctx.restore();
 }
 
 function drawCover(ctx, image) {
-  const width = image.videoWidth || image.naturalWidth;
-  const height = image.videoHeight || image.naturalHeight;
+  const width = image.videoWidth || image.naturalWidth || image.width;
+  const height = image.videoHeight || image.naturalHeight || image.height;
   if (!width || !height) return;
-  const scale = Math.max(source.width / width, source.height / height);
-  ctx.drawImage(image, (source.width - width * scale) / 2, (source.height - height * scale) / 2, width * scale, height * scale);
+  const { scale, x, y } = cover(width, height, ctx.canvas);
+  ctx.drawImage(image, x, y, width * scale, height * scale);
+}
+
+function changeFormat() {
+  const { width, height } = formats[$('format').value];
+  for (const canvas of [preview, source, processed]) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  $('viewfinder').style.setProperty('--ratio', width / height);
+  $('resolution').textContent = `${width} × ${height}`;
+  render(true);
+  renderThumbnails();
 }
 
 function updateSource() {
+  if (state.frozen) return drawCover(sourceContext, state.frozen);
   if (state.source === 'demo') drawDemo(sourceContext, state.time);
   else if (state.source === 'image' && state.image) drawCover(sourceContext, state.image);
   else if (state.source === 'camera' && $('video').readyState >= 2) drawCover(sourceContext, $('video'));
@@ -96,7 +115,7 @@ function animate(now) {
 function renderThumbnails() {
   const tiny = document.createElement('canvas'); tiny.width = 240; tiny.height = 150;
   const ctx = tiny.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(source, 0, 0, tiny.width, tiny.height);
+  drawCover(ctx, source);
   const frame = ctx.getImageData(0, 0, tiny.width, tiny.height);
   for (const effect of effects) {
     const result = applyEffect(effect.id, frame, { intensity: 0.65, time: 0.7 });
@@ -124,11 +143,21 @@ function updatePreviewLabel() {
 }
 
 function setPaused(paused) {
+  // Keep the uncropped frame so switching formats can reveal its edges again.
+  state.frozen = null;
+  const video = $('video');
+  if (paused && state.source === 'camera' && video.readyState >= 2) {
+    const frame = document.createElement('canvas');
+    frame.width = video.videoWidth;
+    frame.height = video.videoHeight;
+    frame.getContext('2d').drawImage(video, 0, 0);
+    state.frozen = frame;
+  }
   state.paused = paused;
   $('pause').textContent = paused ? '▶' : 'Ⅱ';
   $('pause').setAttribute('aria-label', paused ? 'Resume preview' : 'Pause preview');
   $('pause').setAttribute('aria-pressed', String(paused));
-  if (!paused) render();
+  if (!paused || state.frozen) render(true);
 }
 
 function updateSourceUI() {
@@ -268,6 +297,7 @@ $('intensity').addEventListener('input', (event) => {
   event.target.style.background = `linear-gradient(to right,var(--lime) ${event.target.value}%,#464646 ${event.target.value}%)`;
   render(false);
 });
+$('format').addEventListener('change', changeFormat);
 $('mirror').addEventListener('change', (event) => { state.mirror = event.target.checked; render(false); });
 $('motion').addEventListener('change', (event) => { state.motion = event.target.checked; render(false); });
 $('pause').addEventListener('click', () => setPaused(!state.paused));
@@ -335,4 +365,4 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('beforeunload', (event) => {
   if (state.captures.length) { event.preventDefault(); event.returnValue = ''; }
 });
-updateSource(); renderThumbnails(); selectEffect(state.effect); requestAnimationFrame(animate);
+changeFormat(); selectEffect(state.effect); requestAnimationFrame(animate);
