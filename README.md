@@ -23,7 +23,7 @@ Open **http://localhost:5173**. There is no `npm install` step. Set `PORT` to us
 - Six looks: Original, Pixel, VHS, Comic, Glitch, and Noir.
 - Live webcam preview, local image import, and an animated demo.
 - Effect intensity, mirroring, animation controls, and pause/resume.
-- Capture the displayed frame, then download a 960 × 600 PNG from **The Keepers**.
+- Choose **Landscape** (960 × 600), **Square** (960 × 960) or **Portrait** (768 × 960) under **Capture format**. The preview shows the crop before capture. Download the matching PNG from **The Keepers**.
 - Keyboard capture with Space when you are not focused on another control.
 - Responsive layout, labeled controls, and reduced-motion preference support.
 - Keyboard filter navigation: Left/Right to move between effects, Home/End to jump to the first/last effect.
@@ -47,6 +47,7 @@ dist/
   index.html           Studio interface
   styles.css           Layout and visual design
   app.js               Sources, preview, controls, captures
+  formats.js           Capture dimensions and centered cropping
   effects/index.js     Filter registry and pixel processing
 scripts/serve.mjs      Local static server
 tests/effects.test.js  Filter contract and edge-case tests
@@ -64,7 +65,7 @@ node --check dist/app.js
 - The app code makes no image uploads, analytics calls, or third-party asset requests. Your hosting provider still receives ordinary requests to load the app files.
 - Camera use requires HTTPS or localhost and browser permission. Embedded browsers may block it; open the app in a standalone browser if needed.
 - Switching to an image or the demo, pressing **Stop camera**, or leaving the page stops the camera tracks. Pausing the preview freezes the picture; it does **not** disconnect the camera.
-- Images are center-cropped to the 8:5 preview frame. Imports are limited to 20 MB and 24 megapixels; animated GIFs are treated as still images.
+- The demo, images and camera frames are center-cropped to the selected format. You can switch formats, mirror and apply filters while paused. Imports are limited to 20 MB and 24 megapixels; animated GIFs are treated as still images.
 - Captures live in memory for this session, up to 24 at once. **Save ↓** downloads a capture; clearing the gallery or closing the page discards its in-browser copy.
 - Effects use CPU-based Canvas processing at a target of 24 frames per second. Performance varies by device; pausing or disabling animation can help.
 - Recording video, audio capture, and selecting different cameras are not implemented yet.
@@ -72,7 +73,6 @@ node --check dist/app.js
 ## Roadmap
 
 - Additional community-made filters, starting with duotone.
-- Square and portrait capture formats.
 - Camera selection and improved mobile camera handling.
 - Optional video recording after the capture workflow is stable.
 
